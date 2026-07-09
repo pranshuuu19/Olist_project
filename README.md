@@ -99,9 +99,49 @@ notebooks/eda.ipynb and results/figures/.
 
 Full figures in `results/phase2_summary.txt`. All 15 result CSVs in `results/`.
 
-## Phase 3 - Churn Feature Engineering + Modeling
-Not started. Will use the is_repeat_customer, avg_review_score, is_late, and
-customer_order_seq fields already built into the master table.
+## Phase 3 - Churn Feature Engineering + Modeling - COMPLETE
+
+### Pipeline
+1. `python3 src/churn_features.py` - builds churn labels + 21 leakage-safe features,
+   saves `data/processed/churn_features.csv`
+2. `python3 src/train_churn_models.py` - trains Logistic Regression + Random Forest
+   (time-based split, class-balanced), saves model + metrics + plots
+
+### Churn definition
+Customer "churned" if no 2nd order within **90 days** of their first order. Window
+chosen empirically (balances capturing 68.3% of true repeat-purchase timing against
+keeping 81.7% of customers non-censored/usable - see `results/phase3_summary.txt`
+for the full trade-off table across 60/90/120/180-day candidates).
+
+### Class balance
+77,549 eligible customers: **97.65% churned, 2.35% retained** - a severe imbalance,
+consistent with the ~3.1% overall repeat-purchase rate from Phase 1/2.
+
+### Leakage prevention
+All 21 features are built strictly from each customer's **first order only** - nothing
+from any later order. Time-based train/test split (not random) - train on the earliest
+80% of customers by acquisition date, test on the most recent 20%.
+
+### Results (held-out test set)
+| Model | Accuracy | ROC-AUC | F1 (retained) | F1 (churned) |
+|---|---|---|---|---|
+| Baseline (random) | 0.960 | 0.499 | 0.019 | 0.979 |
+| Logistic Regression | 0.609 | 0.546 | 0.038 | 0.754 |
+| **Random Forest (best)** | 0.831 | 0.551 | **0.046** | 0.907 |
+
+**Honest takeaway:** both real models beat the random baseline (Random Forest ~2x the
+baseline's retained-class F1), but ROC-AUC ~0.55 is weak in absolute terms. This is an
+expected finding, not a modeling shortfall - predicting a first-time shopper's return
+from first-order characteristics alone is inherently hard, and is consistent with the
+~3% overall repeat rate already found. The model is best used for **ranking** customers
+by relative return-likelihood (e.g. prioritizing a win-back campaign budget), not for
+confidently predicting individual behavior.
+
+Top predictive features: order value, freight %, payment installments, and delivery
+speed - transaction economics matter more than review score here.
+
+Full write-up in `results/phase3_summary.txt`. Model saved to
+`models/best_churn_model_random_forest.joblib`.
 
 ## Phase 4 - Dashboard
 Not started.
