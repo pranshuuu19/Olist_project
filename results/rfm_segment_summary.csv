@@ -1,0 +1,7 @@
+segment,n_customers,pct_of_customers,total_revenue,pct_of_total_revenue,avg_monetary_per_customer
+Needs Attention,39150,41.94,6823321.55,51.61,174.29
+New / Promising,36142,38.71,5059361.53,38.27,139.99
+Lost,15265,16.35,610406.28,4.62,39.99
+Loyal Customers,1699,1.82,429108.51,3.25,252.57
+At Risk,989,1.06,243670.27,1.84,246.38
+Champions,113,0.12,55629.97,0.42,492.3

@@ -1,0 +1,130 @@
+OLIST E-COMMERCE ANALYTICS — PHASE 2 SUMMARY
+PostgreSQL analytics layer: schema, KPIs, cohort analysis, RFM segmentation
+All figures below are real computed results from sql/*.sql run against the olist_analytics database.
+
+=== DATABASE ===
+Database: olist_analytics (PostgreSQL 16)
+Tables: customers, sellers, products, orders, order_items, payments, order_reviews
+Row counts loaded (100% referential integrity — matches raw file counts exactly):
+  customers:      99,441
+  sellers:         3,095
+  products:       32,951
+  orders:         99,441
+  order_items:   112,650
+  payments:      103,886
+  order_reviews:  99,224
+
+=== KPI 1-3: REVENUE, AOV, MONTH-OVER-MONTH GROWTH ===
+Total months tracked: 23 (Sept 2016 – Oct 2018)
+Peak single month revenue: R$ 987,765.37 (Nov 2017, 7,289 orders — Black Friday effect)
+Most recent 3 months in dataset (Jun-Aug 2018):
+  Jun 2018: R$ 856,077.86 revenue (MoM -12.43%)
+  Jul 2018: R$ 867,953.46 revenue (MoM +1.39%)
+  Aug 2018: R$ 838,576.64 revenue (MoM -3.38%)
+Overall AOV: R$ 137.75, essentially flat across the whole window (R$130-145 range).
+See: kpi_01_monthly_revenue_trend.csv, kpi_02_aov_trend.csv, kpi_03_mom_growth.csv
+
+=== KPI 4: REPEAT PURCHASE RATE ===
+Total unique customers (person-level, via customer_unique_id): 96,096
+Repeat customers (2+ orders): 2,997 (3.12%)
+Orders placed by repeat customers: 6,342
+See: kpi_04_repeat_purchase_rate.csv
+
+=== KPI 5: CATEGORY REVENUE RANKING (window function RANK) ===
+1. health_beauty            R$ 1,258,681.34  (9.26% of total revenue)
+2. watches_gifts             R$ 1,205,005.68  (8.87%)
+3. bed_bath_table             R$ 1,036,988.68  (7.63%)
+4. sports_leisure               R$ 988,048.97  (7.27%)
+5. computers_accessories        R$ 911,954.32  (6.71%)
+See: kpi_05_category_revenue_ranking.csv (72 categories, full cumulative % included)
+
+=== KPI 6: SELLER CONCENTRATION (top 20 by revenue, cumulative %) ===
+Top 10 sellers' cumulative revenue share: 13.15%
+Marketplace is deconcentrated — not dependent on a small number of power sellers.
+See: kpi_06_seller_revenue_ranking.csv
+
+=== KPI 7: PAYMENT TYPE DISTRIBUTION ===
+                % of payments   % of value
+credit_card         73.92%        78.34%
+boleto              19.04%        17.92%
+voucher              5.56%         2.37%
+debit_card           1.47%         1.36%
+Credit card carries a disproportionately higher share of value than count — larger
+purchases skew toward credit card / installments.
+See: kpi_07_payment_type_distribution.csv
+
+=== KPI 8: DELIVERY PERFORMANCE TREND ===
+Delivery performance improved over the dataset's later months — avg delivery time fell
+from ~11.5 days (Apr 2018) to ~7.7 days (Aug 2018), though % delivered late fluctuated
+(5.3% -> 10.4% over the same window), showing delivery speed and reliability don't always
+move together.
+See: kpi_08_delivery_performance_trend.csv
+
+=== KPI 9: REVIEW SCORE TREND (incl. late vs on-time split, by month) ===
+Confirms the Phase 1 finding at a monthly grain: late-delivery orders consistently score
+~2.0-2.5 lower than on-time orders in every month of the dataset, not just in aggregate.
+See: kpi_09_review_score_trend.csv
+
+=== KPI 10: STATE REVENUE RANKING ===
+São Paulo (SP) ranks #1 by both revenue and order count, consistent with Phase 1's
+customer-count finding. Full ranking with AOV per state in the CSV.
+See: kpi_10_state_revenue_ranking.csv
+
+=== KPI 11: FREIGHT % BY CATEGORY (top 15 highest freight burden) ===
+Bulky/heavy categories (furniture, office supplies) carry the highest freight-to-price
+ratio; small high-value categories (watches, electronics accessories) carry the lowest.
+See: kpi_11_freight_pct_by_category.csv
+
+=== KPI 12: ORDER STATUS FUNNEL ===
+delivered: 97.02% | shipped: 1.11% | canceled: 0.63% | unavailable: 0.61%
+invoiced: 0.32% | processing: 0.30% | created: 0.01% | approved: 0.00%
+See: kpi_12_order_status_funnel.csv
+
+=== COHORT ANALYSIS ===
+23 monthly acquisition cohorts tracked (Sept 2016 – Oct 2018 first-purchase months).
+Average retention by month-offset (across all cohorts):
+  Month 0 (acquisition month): 100% (by definition)
+  Month 1: 5.20%
+  Month 2: 0.33%
+  Month 3: 0.25%
+Retention drops off almost immediately after month 1 — consistent with the ~3.12% overall
+repeat-purchase rate found in Phase 1/KPI 4. Olist customers are overwhelmingly one-time
+buyers; there is no meaningful cohort that sustains repeat engagement past month 2.
+See: cohort_analysis.csv (full cohort x month-offset retention matrix)
+
+=== RFM SEGMENTATION ===
+Recency = days since last order (from dataset's max date) | Frequency = distinct orders |
+Monetary = total item spend. Recency and Monetary are scored 1-5 via NTILE (continuous
+distributions, so quintiles are meaningful). Frequency uses explicit thresholds instead of
+NTILE — 94.3% of customers (90,557 of 96,096) have frequency = 1, so NTILE would split
+this near-constant column by arbitrary row order rather than real behavior. Frequency
+scoring: freq=1 -> 1, freq=2 -> 3, freq=3 -> 4, freq>=4 -> 5.
+
+Segment            # Customers   % Customers   % of Total Revenue
+Needs Attention        39,140        41.92%           51.56%
+New / Promising         36,143        38.71%           38.31%
+Lost                    15,274        16.36%            4.62%
+Loyal Customers          1,700         1.82%            3.25%
+At Risk                    988         1.06%            1.84%
+Champions                  113         0.12%            0.42%
+
+Top finding: with a corrected frequency score, the data tells an honest story consistent
+with the ~3.1% repeat-purchase rate found in KPI 4 — only ~2,801 customers (Loyal +
+At Risk + Champions combined) have ever placed a 2nd order, so genuinely "high-value
+repeat" segments are necessarily small. The overwhelming majority of revenue (90%+) comes
+from one-time buyers in "Needs Attention" and "New/Promising" — reinforcing that customer
+retention, not repeat-customer upsell, is the highest-leverage lever for this business,
+directly motivating the Phase 3 churn definition (most "churn" here is really "never
+returning after the first order," not attrition from a habitual customer base).
+See: rfm_segments.csv (per-customer scores), rfm_segment_summary.csv (segment rollup)
+
+=== FILES PRODUCED ===
+sql/00_schema.sql through sql/15_rfm_segment_summary.sql  (16 SQL files)
+src/load_to_postgres.py       (loads raw CSVs into Postgres with referential integrity checks)
+src/run_sql_analysis.py       (runs all SQL, saves results/ CSVs, prints summary)
+results/kpi_01 ... kpi_12 .csv (12 KPI result sets)
+results/cohort_analysis.csv
+results/rfm_segments.csv
+results/rfm_segment_summary.csv
+
+This phase is complete. Awaiting review before Phase 3 (churn feature engineering + modeling).
